@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>StudioHeadshot AI — Professional Corporate Portrait Upgrade</title>
+  
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="Upgrade any casual photo into a corporate-level professional headshot. Locks identity, upgrades wardrobe, and shifts backgrounds.">
+  
+  <!-- Google Fonts: Outfit (UI) and Inter (Text) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- App Shell -->
+  <div class="app-layout">
+    
+    <!-- Top Navigation Bar -->
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <a href="https://orbit-hub-three.vercel.app" class="btn-back" title="Go to Linktree Hub">
+          <i data-lucide="arrow-left"></i>
+        </a>
+        <div class="logo">
+          <i data-lucide="user-round" class="logo-icon"></i>
+          <span>StudioHeadshot AI</span>
+        </div>
+      </div>
+      <div class="top-bar-right">
+        <button class="btn btn-secondary btn-settings-icon" id="openSettingsBtn">
+          <i data-lucide="key-round"></i> <span>Replicate Config</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <div class="editor-grid">
+        
+        <!-- Left Panel: Style Selectors & Biometrics -->
+        <div class="editor-left-sidebar glass-card">
+          
+          <div class="sidebar-section">
+            <h3><i data-lucide="sparkles" class="section-icon"></i> 1. Upgrade Style</h3>
+            <p class="section-desc">Select a preset look mapping to common executive categories.</p>
+            
+            <div class="style-presets-grid" id="stylePresets">
+              <button class="preset-card active" data-preset="executive">
+                <i data-lucide="award"></i>
+                <div class="preset-meta">
+                  <span class="preset-title">Classic Executive</span>
+                  <span class="preset-desc">Traditional corporate portrait</span>
+                </div>
+              </button>
+              <button class="preset-card" data-preset="tech">
+                <i data-lucide="cpu"></i>
+                <div class="preset-meta">
+                  <span class="preset-title">Tech Leader</span>
+                  <span class="preset-desc">Modern workspace styling</span>
+                </div>
+              </button>
+              <button class="preset-card" data-preset="creative">
+                <i data-lucide="palette"></i>
+                <div class="preset-meta">
+                  <span class="preset-title">Creative Director</span>
+                  <span class="preset-desc">Studio background & blazer</span>
+                </div>
+              </button>
+              <button class="preset-card" data-preset="editorial">
+                <i data-lucide="book-open"></i>
+                <div class="preset-meta">
+                  <span class="preset-title">Editorial Portrait</span>
+                  <span class="preset-desc">Dramatic window lighting</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="sidebar-section">
+            <h3><i data-lucide="shirt" class="section-icon"></i> 2. Custom Styling</h3>
+            
+            <!-- Wardrobe Selector -->
+            <div class="control-group">
+              <label for="selectWardrobe">Wardrobe / Clothing</label>
+              <select id="selectWardrobe" class="form-input">
+                <option value="charcoal_suit">Charcoal Business Suit</option>
+                <option value="navy_blazer">Tailored Navy Blazer (Open Collar)</option>
+                <option value="tweed_jacket">Tweed Academic Jacket (Turtleneck)</option>
+                <option value="smart_casual">Smart Casual Knit Sweater</option>
+              </select>
+            </div>
+
+            <!-- Backdrop Selector -->
+            <div class="control-group">
+              <label for="selectBackdrop">Backdrop / Setting</label>
+              <select id="selectBackdrop" class="form-input">
+                <option value="modern_office">Modern Glass Office Corridor</option>
+                <option value="city_skyline">Dusk City Skyline Window</option>
+                <option value="studio_grey">Neutral Textured Studio Grey</option>
+                <option value="warm_library">Executive Library Bookcase</option>
+              </select>
+            </div>
+
+            <!-- Lighting Selector -->
+            <div class="control-group">
+              <label for="selectLighting">Photographic Lighting</label>
+              <select id="selectLighting" class="form-input">
+                <option value="rembrandt">Rembrandt (Dramatic Side Shadow)</option>
+                <option value="softbox">Studio Softbox (Diffused & Clean)</option>
+                <option value="natural_window">Natural Window Side Glow</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Identity Preservation Lock Console -->
+          <div class="identity-lock-card">
+            <div class="lock-header">
+              <div class="lock-status locked" id="lockStatusBadge">
+                <i data-lucide="shield-check"></i> Biometric Anchors Active
+              </div>
+              <label class="switch-container">
+                <input type="checkbox" id="chkLockIdentity" checked>
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <p class="lock-desc">Forces generator to freeze facial structure, coordinates, geometry, expressions, hairline, and skin texture. Disallows AI reinterpretation.</p>
+            
+            <!-- Expandable Console Trigger -->
+            <button class="btn-console-trigger" id="btnToggleConsole">
+              <span>View Biometric Protocol Console</span>
+              <i data-lucide="chevron-down" id="consoleArrow"></i>
+            </button>
+            
+            <!-- Embedded Console Box -->
+            <div class="console-box hidden" id="biometricConsole">
+              <pre><code id="consoleJsonCode">Loading protocol JSON...</code></pre>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Center Workspace: Split-Slider Viewport -->
+        <div class="workspace-viewport glass-card">
+          <div class="viewport-header">
+            <div class="label-badge original">Before</div>
+            <div class="label-badge upgrade">Upgraded Headshot</div>
+          </div>
+          
+          <div class="slider-container" id="sliderContainer">
+            <!-- Downward Layer: Upgraded Headshot Image -->
+            <img id="imgAfter" src="assets/corporate_headshot.png" alt="Upgraded Corporate Headshot">
+            
+            <!-- Upward Layer: Original Selfie Image (Clips dynamically) -->
+            <div class="img-before-wrapper" id="imgBeforeWrapper">
+              <img id="imgBefore" src="assets/casual_selfie.png" alt="Original Casual Selfie">
+            </div>
+            
+            <!-- Sliding Divider Bar -->
+            <div class="slider-divider" id="sliderDivider">
+              <div class="slider-handle">
+                <i data-lucide="chevrons-left-right"></i>
+              </div>
+            </div>
+          </div>
+          
+          <div class="viewport-hud">
+            <span class="hud-status" id="workspaceStatus"><i data-lucide="info"></i> Drag slider to compare results</span>
+          </div>
+        </div>
+
+        <!-- Right Panel: Upload & Exports -->
+        <div class="editor-right-sidebar glass-card">
+          
+          <div class="sidebar-section">
+            <h3><i data-lucide="upload" class="section-icon"></i> 3. Upload Face</h3>
+            <p class="section-desc">Upload a casual selfie or portrait. The face will be used as the identity anchor.</p>
+            
+            <div class="drop-zone" id="dropZone">
+              <i data-lucide="camera" class="drop-icon"></i>
+              <p>Drag & drop photo here</p>
+              <span class="drop-link">Browse files</span>
+              <input type="file" id="imageInput" accept="image/png, image/jpeg, image/jpg" style="display: none;">
+            </div>
+            
+            <!-- File Info Badge -->
+            <div class="file-badge hidden" id="fileInfoBadge">
+              <div class="file-badge-left">
+                <i data-lucide="image" class="text-primary"></i>
+                <span class="file-name" id="fileNameSpan">selfie.jpg</span>
+              </div>
+              <button class="btn-clear-file" id="btnClearFile" title="Clear photo"><i data-lucide="x"></i></button>
+            </div>
+          </div>
+
+          <!-- Generation Button -->
+          <div class="sidebar-section">
+            <button class="btn btn-primary btn-block btn-lg btn-glowing" id="btnGenerateUpgrade">
+              <i data-lucide="wand-2"></i> Upgrade Headshot
+            </button>
+            
+            <div class="api-status-tag" id="apiStatusTag">
+              <span class="status-indicator yellow"></span>
+              <span class="status-label">Demo Mode Active (Pre-rendered preview)</span>
+            </div>
+          </div>
+
+          <!-- Save/Download Actions -->
+          <div class="sidebar-section export-actions-box">
+            <h3><i data-lucide="download" class="section-icon"></i> 4. Export</h3>
+            
+            <div class="export-buttons-stack">
+              <button class="btn btn-secondary btn-block" id="btnDownloadHeadshot">
+                <i data-lucide="image-down"></i> Save Upgraded Portrait
+              </button>
+              
+              <button class="btn btn-secondary btn-block" id="btnUploadToDrive">
+                <i data-lucide="hard-drive"></i> Save to Google Drive
+              </button>
+              
+              <button class="btn btn-secondary btn-block" id="btnDownloadCertification">
+                <i data-lucide="file-check-2"></i> Download Identity Report
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Slide-Up Settings Drawer (Replicate Config) -->
+    <div class="settings-drawer" id="settingsDrawer">
+      <div class="drawer-handle-zone" id="closeSettingsBtn">
+        <div class="drawer-handle"></div>
+      </div>
+      <div class="drawer-content">
+        <h2><i data-lucide="key-round"></i> Replicate Configuration</h2>
+        <p>To generate AI portraits using your own photos, you must configure a Replicate API Token. Tokens are saved securely in your browser's local storage.</p>
+        
+        <div class="control-group">
+          <label for="settingsApiToken">Replicate API Token</label>
+          <div class="input-with-icon">
+            <i data-lucide="lock" class="input-icon"></i>
+            <input type="password" id="settingsApiToken" class="form-input" placeholder="r8_...">
+          </div>
+          <small class="helper-text">You can find your token on the Replicate dashboard under Settings > API Tokens.</small>
+        </div>
+
+        <button class="btn btn-primary btn-block" id="btnSaveSettings">Save API Configuration</button>
+      </div>
+    </div>
+    
+    <!-- Drawer Overlay -->
+    <div class="drawer-overlay" id="drawerOverlay"></div>
+
+    <!-- Processing Overlay -->
+    <div class="processing-overlay hidden" id="processingOverlay">
+      <div class="spinner-container">
+        <div class="spinner"></div>
+        <h2 id="processingTitle">Upgrading Portrait...</h2>
+        <p id="processingDesc">Locking facial landmarks and redrawing wardrobe layers.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- JavaScript controller -->
+  <script src="app.js"></script>
+</body>
+</html>
