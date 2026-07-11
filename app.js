@@ -4,20 +4,25 @@
 const state = {
   originalImage: null, // Base64 string of user uploaded photo
   filename: '',
-  
+
   // Customizer properties
   wardrobe: 'charcoal_suit',
   backdrop: 'modern_office',
   lighting: 'rembrandt',
   activePreset: 'executive',
   isPreservingIdentity: true,
-  
+
   // App variables
   isProcessing: false,
-  replicateToken: '',
   isDraggingSlider: false,
-  sliderPct: 0.5 // 50% split default
+  sliderPct: 0.5, // 50% split default
+
+  // Paygate
+  paidSessionId: null,
+  creditsRemaining: 0
 };
+
+const CREDITS_STORAGE_KEY = 'studioheadshot_session_id';
 
 // --- Biometric Console Protocol JSON ---
 const BIOMETRIC_PROTOCOL_JSON = {
@@ -77,18 +82,19 @@ const fileNameSpan = document.getElementById('fileNameSpan');
 const btnClearFile = document.getElementById('btnClearFile');
 
 const btnGenerateUpgrade = document.getElementById('btnGenerateUpgrade');
+const btnTryDemo = document.getElementById('btnTryDemo');
 const apiStatusTag = document.getElementById('apiStatusTag');
 
 const btnDownloadHeadshot = document.getElementById('btnDownloadHeadshot');
 const btnUploadToDrive = document.getElementById('btnUploadToDrive');
 const btnDownloadCertification = document.getElementById('btnDownloadCertification');
 
-const settingsDrawer = document.getElementById('settingsDrawer');
-const drawerOverlay = document.getElementById('drawerOverlay');
-const openSettingsBtn = document.getElementById('openSettingsBtn');
-const closeSettingsBtn = document.getElementById('closeSettingsBtn');
-const settingsApiToken = document.getElementById('settingsApiToken');
-const btnSaveSettings = document.getElementById('btnSaveSettings');
+const creditsPillText = document.getElementById('creditsPillText');
+const openPricingBtn = document.getElementById('openPricingBtn');
+const closePricingBtn = document.getElementById('closePricingBtn');
+const pricingOverlay = document.getElementById('pricingOverlay');
+const pricingBackdrop = document.getElementById('pricingBackdrop');
+const pricingCards = document.querySelectorAll('.pricing-card');
 
 const processingOverlay = document.getElementById('processingOverlay');
 const processingTitle = document.getElementById('processingTitle');
@@ -99,81 +105,130 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSlider();
   setupCustomizer();
   setupUploadZone();
-  setupSettingsDrawer();
   setupIdentityConsole();
   setupUpgradeActions();
-  loadSavedSettings();
+  setupPricingModal();
+  handlePaymentReturn();
+  refreshCreditsBalance();
 });
 
-// Load Settings from LocalStorage
-function loadSavedSettings() {
-  const savedToken = localStorage.getItem('layerextract_replicate_token');
-  if (savedToken) {
-    settingsApiToken.value = savedToken;
-    state.replicateToken = savedToken;
-    updateApiStatus(true);
+// --- Paygate: handle return from Stripe Checkout ---
+function handlePaymentReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = params.get('session_id');
+  const paid = params.get('paid');
+  const canceled = params.get('canceled');
+
+  if (sessionId && paid === '1') {
+    localStorage.setItem(CREDITS_STORAGE_KEY, sessionId);
+    state.paidSessionId = sessionId;
   } else {
-    updateApiStatus(false);
+    state.paidSessionId = localStorage.getItem(CREDITS_STORAGE_KEY);
+  }
+
+  if (sessionId || canceled) {
+    // Clean the URL so a refresh doesn't re-trigger this logic.
+    const cleanUrl = window.location.origin + window.location.pathname;
+    window.history.replaceState({}, document.title, cleanUrl);
+  }
+
+  if (canceled === '1') {
+    workspaceStatus.innerHTML = `<i data-lucide="info"></i> Checkout canceled — no charge was made.`;
+    lucide.createIcons();
   }
 }
 
-// Setup Settings Drawer
-function setupSettingsDrawer() {
-  const openDrawer = () => {
-    settingsDrawer.classList.add('open');
-    drawerOverlay.classList.add('open');
-  };
-  const closeDrawer = () => {
-    settingsDrawer.classList.remove('open');
-    drawerOverlay.classList.remove('open');
-  };
-
-  openSettingsBtn.addEventListener('click', openDrawer);
-  closeSettingsBtn.addEventListener('click', closeDrawer);
-  drawerOverlay.addEventListener('click', closeDrawer);
-
-  btnSaveSettings.addEventListener('click', () => {
-    const token = settingsApiToken.value.trim();
-    localStorage.setItem('layerextract_replicate_token', token);
-    state.replicateToken = token;
-    updateApiStatus(!!token);
-    closeDrawer();
-  });
+// Fetches the remaining credit balance for the stored paid session (no cost).
+async function refreshCreditsBalance() {
+  if (!state.paidSessionId) {
+    updateCreditsUI(0);
+    return;
+  }
+  try {
+    const response = await fetch('/api/redeem-credit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: state.paidSessionId })
+    });
+    const data = await response.json();
+    updateCreditsUI(data.creditsRemaining || 0);
+  } catch (err) {
+    console.error('Failed to fetch credit balance:', err);
+    updateCreditsUI(0);
+  }
 }
 
-// Update API Status UI Badge
-function updateApiStatus(hasToken) {
-  if (hasToken) {
+function updateCreditsUI(creditsRemaining) {
+  state.creditsRemaining = creditsRemaining;
+  creditsPillText.textContent = `${creditsRemaining} credit${creditsRemaining === 1 ? '' : 's'}`;
+
+  if (creditsRemaining > 0) {
     apiStatusTag.innerHTML = `
       <span class="status-indicator green"></span>
-      <span class="status-label">Replicate API Token Connected</span>
+      <span class="status-label">${creditsRemaining} credit${creditsRemaining === 1 ? '' : 's'} ready to use</span>
     `;
   } else {
     apiStatusTag.innerHTML = `
       <span class="status-indicator yellow"></span>
-      <span class="status-label">Demo Mode Active (Pre-rendered preview)</span>
+      <span class="status-label">No credits yet — buy a pack to generate your own photo</span>
     `;
+  }
+}
+
+// --- Pricing Modal ---
+function setupPricingModal() {
+  openPricingBtn.addEventListener('click', openPricing);
+  closePricingBtn.addEventListener('click', closePricing);
+  pricingBackdrop.addEventListener('click', closePricing);
+
+  pricingCards.forEach((card) => {
+    card.addEventListener('click', () => startCheckout(card.dataset.pack));
+  });
+}
+
+function openPricing() {
+  pricingOverlay.classList.remove('hidden');
+  pricingBackdrop.classList.remove('hidden');
+}
+
+function closePricing() {
+  pricingOverlay.classList.add('hidden');
+  pricingBackdrop.classList.add('hidden');
+}
+
+async function startCheckout(pack) {
+  try {
+    const response = await fetch('/api/create-checkout-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pack })
+    });
+    const data = await response.json();
+
+    if (!response.ok || !data.url) {
+      throw new Error(data.error || 'Could not start checkout.');
+    }
+
+    window.location.href = data.url;
+  } catch (err) {
+    alert(`Checkout failed: ${err.message}`);
   }
 }
 
 // --- Before/After Split Slider dragging logic ---
 function setupSlider() {
-  // Move slider positioning function
   const moveSlider = (clientX) => {
     const rect = sliderContainer.getBoundingClientRect();
     const x = clientX - rect.left;
     let pct = x / rect.width;
-    
-    // Bounds check
+
     pct = Math.max(0, Math.min(1, pct));
     state.sliderPct = pct;
-    
-    // Apply position styles
+
     sliderDivider.style.left = `${pct * 100}%`;
     imgBeforeWrapper.style.width = `${pct * 100}%`;
   };
 
-  // Mouse drag events
   const startDrag = (e) => {
     state.isDraggingSlider = true;
     moveSlider(e.clientX);
@@ -193,12 +248,10 @@ function setupSlider() {
     lucide.createIcons();
   };
 
-  // Listeners on divider handle
   sliderDivider.addEventListener('mousedown', startDrag);
   window.addEventListener('mousemove', dragMove);
   window.addEventListener('mouseup', stopDrag);
 
-  // Touch support for mobile devices
   sliderDivider.addEventListener('touchstart', (e) => {
     state.isDraggingSlider = true;
     moveSlider(e.touches[0].clientX);
@@ -209,46 +262,41 @@ function setupSlider() {
   });
   window.addEventListener('touchend', stopDrag);
 
-  // Click anywhere on container moves slider to that position
   sliderContainer.addEventListener('click', (e) => {
-    if (e.target.closest('.slider-handle')) return; // Handle drag separately
+    if (e.target.closest('.slider-handle')) return;
     moveSlider(e.clientX);
   });
 }
 
 // --- Style Customizer Panels ---
 function setupCustomizer() {
-  // Preset Grid Selectors
   const presets = stylePresets.querySelectorAll('.preset-card');
   presets.forEach(card => {
     card.addEventListener('click', () => {
       presets.forEach(c => c.classList.remove('active'));
       card.classList.add('active');
-      
+
       const type = card.dataset.preset;
       state.activePreset = type;
       applyPresetStyles(type);
     });
   });
 
-  // Select dropdown triggers
   const syncSelectsToState = () => {
     state.wardrobe = selectWardrobe.value;
     state.backdrop = selectBackdrop.value;
     state.lighting = selectLighting.value;
   };
-  
+
   [selectWardrobe, selectBackdrop, selectLighting].forEach(el => {
     el.addEventListener('change', () => {
       syncSelectsToState();
-      // Remove active preset highlight since details customized
       presets.forEach(c => c.classList.remove('active'));
       state.activePreset = 'custom';
     });
   });
 }
 
-// Preset mapping details
 function applyPresetStyles(preset) {
   switch (preset) {
     case 'executive':
@@ -280,11 +328,11 @@ function applyPresetStyles(preset) {
 // Setup Identity preservation JSON Drawer
 function setupIdentityConsole() {
   consoleJsonCode.textContent = JSON.stringify(BIOMETRIC_PROTOCOL_JSON, null, 2);
-  
+
   btnToggleConsole.addEventListener('click', () => {
     biometricConsole.classList.toggle('hidden');
     btnToggleConsole.classList.toggle('open');
-    
+
     if (biometricConsole.classList.contains('hidden')) {
       consoleArrow.style.transform = 'rotate(0deg)';
     } else {
@@ -308,7 +356,7 @@ function setupIdentityConsole() {
 // --- Upload Drag/Drop Management ---
 function setupUploadZone() {
   dropZone.addEventListener('click', () => imageInput.click());
-  
+
   imageInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (file) handleUploadFile(file);
@@ -339,15 +387,13 @@ function setupUploadZone() {
   });
 }
 
-// Read image upload file
 function handleUploadFile(file) {
   state.filename = file.name;
   const reader = new FileReader();
   reader.readAsDataURL(file);
   reader.onload = (e) => {
     state.originalImage = e.target.result;
-    
-    // Update DOM states and show image in viewport
+
     imgBefore.src = e.target.result;
     imgAfter.src = e.target.result;
     fileNameSpan.textContent = file.name;
@@ -356,15 +402,13 @@ function handleUploadFile(file) {
   };
 }
 
-// Reset upload form
 function clearUploadedFile() {
   state.originalImage = null;
   state.filename = '';
   imageInput.value = '';
   fileInfoBadge.classList.add('hidden');
   dropZone.classList.remove('hidden');
-  
-  // Reload default demo selfie back
+
   imgBefore.src = 'assets/casual_selfie.png';
   imgAfter.src = 'assets/corporate_headshot.png';
 }
@@ -372,10 +416,13 @@ function clearUploadedFile() {
 // --- Action Triggers ---
 function setupUpgradeActions() {
   btnGenerateUpgrade.addEventListener('click', () => {
-    triggerUpgradeProcessing();
+    triggerUpgradeProcessing({ forceDemo: false });
   });
 
-  // Download upgrades
+  btnTryDemo.addEventListener('click', () => {
+    triggerUpgradeProcessing({ forceDemo: true });
+  });
+
   btnDownloadHeadshot.addEventListener('click', () => {
     const link = imgAfter.src;
     if (link.startsWith('data:') || link.startsWith('http')) {
@@ -388,7 +435,6 @@ function setupUpgradeActions() {
     }
   });
 
-  // Upload to GDrive
   btnUploadToDrive.addEventListener('click', async () => {
     const link = imgAfter.src;
     if (!link || (!link.startsWith('data:') && !link.startsWith('http'))) {
@@ -396,8 +442,8 @@ function setupUpgradeActions() {
       return;
     }
 
-    const cleanFilename = state.filename 
-      ? `upgraded_${state.filename.replace(/\.[^/.]+$/, "")}.png` 
+    const cleanFilename = state.filename
+      ? `upgraded_${state.filename.replace(/\.[^/.]+$/, "")}.png`
       : 'corporate_headshot.png';
 
     showProcessingOverlay("Uploading to Google Drive...", "Saving upgraded headshot into your active session folder.");
@@ -405,13 +451,8 @@ function setupUpgradeActions() {
     try {
       const response = await fetch('/api/upload-to-drive', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          imageBase64: link,
-          fileName: cleanFilename
-        })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: link, fileName: cleanFilename })
       });
 
       if (!response.ok) {
@@ -436,7 +477,6 @@ function setupUpgradeActions() {
     }
   });
 
-  // Download JSON reports
   btnDownloadCertification.addEventListener('click', () => {
     const reportData = {
       title: "StudioHeadshot AI Biometric Alignment Certification",
@@ -464,12 +504,18 @@ function setupUpgradeActions() {
   });
 }
 
-// Dispatch upgrade request
-async function triggerUpgradeProcessing() {
-  const isDemoMode = !state.replicateToken;
-  
-  if (!isDemoMode && !state.originalImage) {
-    alert("Please upload a portrait image first to test custom AI headshot upgrades.");
+// Dispatch upgrade request. If the user has no credits and this isn't an
+// explicit "try demo" click, open the pricing modal instead of generating.
+async function triggerUpgradeProcessing({ forceDemo }) {
+  const usingRealCredit = !forceDemo && state.creditsRemaining > 0 && state.paidSessionId;
+
+  if (!forceDemo && !usingRealCredit) {
+    openPricing();
+    return;
+  }
+
+  if (usingRealCredit && !state.originalImage) {
+    alert("Please upload a portrait image first to generate your custom AI headshot.");
     return;
   }
 
@@ -478,74 +524,67 @@ async function triggerUpgradeProcessing() {
   try {
     const response = await fetch('/api/upgrade-headshot', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': state.replicateToken ? `Bearer ${state.replicateToken}` : ''
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        imageBase64: state.originalImage || 'demo',
+        imageBase64: usingRealCredit ? state.originalImage : 'demo',
         wardrobe: state.wardrobe,
         backdrop: state.backdrop,
         lighting: state.lighting,
-        modelPreset: state.activePreset
+        modelPreset: state.activePreset,
+        sessionId: usingRealCredit ? state.paidSessionId : undefined
       })
     });
 
     if (!response.ok) {
       const errData = await response.json();
+      if (response.status === 402) {
+        hideProcessingOverlay();
+        openPricing();
+        return;
+      }
       throw new Error(errData.error || 'Server error occurred during prediction.');
     }
 
     const result = await response.json();
-    
+
     if (result.status === 'demo') {
-      if (state.originalImage) {
-        alert("Demo Mode Active: To upgrade your own custom photo, please click the 'Replicate Config' button in the top right and save your Replicate API Token. Continuing with the default template demo.");
-      }
-      
-      // Demo Mode workflow: trigger a 2.5 second mock delay, then load pre-rendered assets
       setTimeout(() => {
         updateProcessingOverlay("Re-clothing subject...", "Upgrading wardrobe layers and neck connections.");
         setTimeout(() => {
           updateProcessingOverlay("Polishing scene lighting...", "Relighting background layers and applying soft box glow.");
           setTimeout(() => {
-            // Load Demo Mock Assets
             imgBefore.src = 'assets/casual_selfie.png';
             imgAfter.src = 'assets/corporate_headshot.png';
-            
-            // Auto slide comparison on complete
+
             animateSliderTransition();
             hideProcessingOverlay();
           }, 800);
         }, 800);
       }, 900);
     } else if (result.status === 'processing') {
-      // Live processing: start polling Replicate output
-      startReplicatePolling(result.pollUrl, result.token);
+      if (typeof result.creditsRemaining === 'number') {
+        updateCreditsUI(result.creditsRemaining);
+      }
+      startPredictionPolling(result.predictionId);
     }
-
   } catch (err) {
     alert(`Generation failed: ${err.message}`);
     hideProcessingOverlay();
   }
 }
 
-// Poll Replicate API for results
-function startReplicatePolling(pollUrl, token) {
+// Poll our own server (never Replicate directly) for prediction status.
+function startPredictionPolling(predictionId) {
   updateProcessingOverlay("Submitting to Replicate...", "Warming up model weights.");
-  
+
   const pollInterval = setInterval(async () => {
     try {
-      const response = await fetch(pollUrl, {
-        headers: {
-          'Authorization': `Token ${token}`
-        }
-      });
-      
+      const response = await fetch(`/api/poll-prediction?id=${encodeURIComponent(predictionId)}`);
+
       if (!response.ok) {
         throw new Error('Failed to query prediction status.');
       }
-      
+
       const prediction = await response.json();
       console.log('Prediction Status:', prediction.status);
 
@@ -555,12 +594,11 @@ function startReplicatePolling(pollUrl, token) {
         updateProcessingOverlay("Generating Portrait...", "Refining pixels and blending background layers.");
       } else if (prediction.status === 'succeeded') {
         clearInterval(pollInterval);
-        
-        // Load generated output
-        const outputUrl = prediction.output[0] || prediction.output;
+
+        const outputUrl = prediction.output && prediction.output[0] ? prediction.output[0] : prediction.output;
         imgAfter.src = outputUrl;
         imgBefore.src = state.originalImage;
-        
+
         animateSliderTransition();
         hideProcessingOverlay();
       } else if (prediction.status === 'failed' || prediction.status === 'canceled') {
@@ -568,7 +606,6 @@ function startReplicatePolling(pollUrl, token) {
         alert(`Prediction failed: ${prediction.error || 'Generative error.'}`);
         hideProcessingOverlay();
       }
-      
     } catch (err) {
       console.error('Polling error:', err);
       clearInterval(pollInterval);
@@ -580,18 +617,16 @@ function startReplicatePolling(pollUrl, token) {
 
 // Animate the split-slider to show the transformation
 function animateSliderTransition() {
-  let step = 0;
-  state.sliderPct = 1.0; // Start showing original fully
-  
+  state.sliderPct = 1.0;
+
   const anim = setInterval(() => {
-    step += 1;
-    state.sliderPct -= 0.02; // slide left to reveal upgraded
-    
+    state.sliderPct -= 0.02;
+
     if (state.sliderPct <= 0.4) {
-      state.sliderPct = 0.45; // stop at a beautiful comparison split
+      state.sliderPct = 0.45;
       clearInterval(anim);
     }
-    
+
     sliderDivider.style.left = `${state.sliderPct * 100}%`;
     imgBeforeWrapper.style.width = `${state.sliderPct * 100}%`;
   }, 25);
