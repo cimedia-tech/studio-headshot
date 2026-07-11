@@ -1,8 +1,12 @@
 {
   "name": "studio-headshot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "StudioHeadshot AI - Standalone Professional Headshot Generator",
   "engines": {
     "node": "24.x"
+  },
+  "dependencies": {
+    "stripe": "^17.4.0",
+    "@supabase/supabase-js": "^2.47.10"
   }
 }

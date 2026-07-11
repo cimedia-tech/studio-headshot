@@ -36,8 +36,11 @@
         </div>
       </div>
       <div class="top-bar-right">
-        <button class="btn btn-secondary btn-settings-icon" id="openSettingsBtn">
-          <i data-lucide="key-round"></i> <span>Replicate Config</span>
+        <div class="credits-pill" id="creditsPill">
+          <i data-lucide="sparkles"></i> <span id="creditsPillText">0 credits</span>
+        </div>
+        <button class="btn btn-primary btn-buy-credits" id="openPricingBtn">
+          <i data-lucide="credit-card"></i> <span>Buy Credits</span>
         </button>
       </div>
     </header>
@@ -209,8 +212,9 @@
             
             <div class="api-status-tag" id="apiStatusTag">
               <span class="status-indicator yellow"></span>
-              <span class="status-label">Demo Mode Active (Pre-rendered preview)</span>
+              <span class="status-label">No credits yet — buy a pack to generate your own photo</span>
             </div>
+            <button class="btn-text-link" id="btnTryDemo">Just want to see how it works? Try the free demo</button>
           </div>
 
           <!-- Save/Download Actions -->
@@ -237,30 +241,36 @@
       </div>
     </main>
 
-    <!-- Slide-Up Settings Drawer (Replicate Config) -->
-    <div class="settings-drawer" id="settingsDrawer">
-      <div class="drawer-handle-zone" id="closeSettingsBtn">
-        <div class="drawer-handle"></div>
-      </div>
-      <div class="drawer-content">
-        <h2><i data-lucide="key-round"></i> Replicate Configuration</h2>
-        <p>To generate AI portraits using your own photos, you must configure a Replicate API Token. Tokens are saved securely in your browser's local storage.</p>
-        
-        <div class="control-group">
-          <label for="settingsApiToken">Replicate API Token</label>
-          <div class="input-with-icon">
-            <i data-lucide="lock" class="input-icon"></i>
-            <input type="password" id="settingsApiToken" class="form-input" placeholder="r8_...">
-          </div>
-          <small class="helper-text">You can find your token on the Replicate dashboard under Settings > API Tokens.</small>
-        </div>
+    <!-- Pricing Modal -->
+    <div class="pricing-overlay hidden" id="pricingOverlay">
+      <div class="pricing-modal glass-card">
+        <button class="btn-close-modal" id="closePricingBtn"><i data-lucide="x"></i></button>
+        <h2><i data-lucide="sparkles"></i> Get your AI headshot</h2>
+        <p class="pricing-sub">Pick a pack. Pay once, no subscription. Each credit generates one fresh headshot with your chosen style.</p>
 
-        <button class="btn btn-primary btn-block" id="btnSaveSettings">Save API Configuration</button>
+        <div class="pricing-grid">
+          <button class="pricing-card" id="packSingle" data-pack="single">
+            <span class="pricing-title">1 Headshot</span>
+            <span class="pricing-price">$14</span>
+            <span class="pricing-desc">Try it once</span>
+          </button>
+          <button class="pricing-card featured" id="packTriple" data-pack="triple">
+            <span class="pricing-badge">Most Popular</span>
+            <span class="pricing-title">3 Headshots</span>
+            <span class="pricing-price">$29</span>
+            <span class="pricing-desc">Try a few styles</span>
+          </button>
+          <button class="pricing-card" id="packEight" data-pack="pack8">
+            <span class="pricing-badge">Best Value</span>
+            <span class="pricing-title">8 Headshots</span>
+            <span class="pricing-price">$59</span>
+            <span class="pricing-desc">Full wardrobe set</span>
+          </button>
+        </div>
+        <p class="pricing-footnote">Secure checkout by Stripe. Your photo is only used to generate your headshot.</p>
       </div>
     </div>
-    
-    <!-- Drawer Overlay -->
-    <div class="drawer-overlay" id="drawerOverlay"></div>
+    <div class="drawer-overlay hidden" id="pricingBackdrop"></div>
 
     <!-- Processing Overlay -->
     <div class="processing-overlay hidden" id="processingOverlay">
